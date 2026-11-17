@@ -9,25 +9,50 @@ import Vapor
 
 final class TagsController: RouteCollection, Sendable {
 
-    private let repository: any TagRepository
+    private let service: TagsService
 
-    init(repository: any TagRepository) {
-        self.repository = repository
+    init(service: TagsService) {
+        self.service = service
     }
 
     func boot(routes: any RoutesBuilder) throws {
         let group = routes.grouped(["tags"])
 
         group.get(use: allTags)
+        group.post(use: create)
+        group.delete(PathComponent.parameter(ParameterConstants.id), use: delete)
     }
 
     private func allTags(req: Request) async throws -> Response {
         let user = try req.auth.require(UserAuthenticatable.self)
-        let tags = try await repository.tags(for: user.userId)
-        let dto = TagsDTO(tags: try tags.map { try TagMapper.map($0) })
+        let dto = try await service.tags(for: user.userId)
 
         let response = Response(status: .ok)
         try response.content.encode(dto)
         return response
+    }
+    
+    private func create(req: Request) async throws -> Response {
+        let user = try req.auth.require(UserAuthenticatable.self)
+        let userId = user.userId
+        
+        let itemDTO = try req.content.decode(CreateTagRequestDTO.self)
+        
+        let createdItem = try await service.create(itemDTO.name, for: userId)
+
+        let response = Response(status: .created)
+        try response.content.encode(createdItem)
+        return response
+    }
+
+    private func delete(req: Request) async throws -> Response {
+        let user = try req.auth.require(UserAuthenticatable.self)
+        let id = try req.parameters.require(ParameterConstants.id)
+        guard let itemID = UUID(uuidString: id) else {
+            throw Abort(.badRequest, reason: "Tag ID must be a valid UUID")
+        }
+
+        try await service.delete(itemID: itemID, for: user.userId)
+        return Response(status: .noContent)
     }
 }

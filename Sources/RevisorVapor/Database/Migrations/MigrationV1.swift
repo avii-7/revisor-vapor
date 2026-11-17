@@ -37,9 +37,8 @@ struct MigrationV1: AsyncMigration {
         
         try await database.schema(RevisionItemTag.schema)
             .id()
-            .field("user_id", .uuid)
+            .field("user_id", .uuid, .required)
             .field("title", .string, .required)
-            .field("is_predefined", .bool, .required)
             .foreignKey("user_id", references: User.schema, "id")
             .create()
         

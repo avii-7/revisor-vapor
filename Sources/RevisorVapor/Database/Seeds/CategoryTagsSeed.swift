@@ -14,10 +14,6 @@ struct CategoryTagsSeed: AsyncMigration {
         
         let categoryModels = categories.map { RevisionItemCategory(title: $0) }
         try await categoryModels.create(on: database)
-        
-        let tags = ["Amazon", "Facebook", "Adobe", "Google", "Microsoft", "Apple", "Oracle", "Meta", "Zomato", "Netflix", "Uber", "Snapchat", "KukuFM"]
-        let tagModels = tags.map { RevisionItemTag(title: $0) }
-        try await tagModels.create(on: database)
     }
     
     func revert(on database: any Database) async throws { }

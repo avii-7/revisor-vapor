@@ -7,6 +7,10 @@
 
 import Vapor
 
+struct CreateTagRequestDTO: Decodable {
+    let name: String
+}
+
 struct TagsDTO: Content {
     
     let tags: [TagDTO]

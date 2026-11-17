@@ -25,9 +25,12 @@ final class RevisionService: Sendable {
     
     private let userRepository: any UserRepository
     
-    init(repository: any RevisionRepository, userRepository: any UserRepository) {
+    private let tagsRepository: any TagsRepository
+    
+    init(repository: any RevisionRepository, userRepository: any UserRepository, tagsRepository: any TagsRepository) {
         self.repository = repository
         self.userRepository = userRepository
+        self.tagsRepository = tagsRepository
     }
     
     func revisionInfo(for userID: UUID) async throws -> RevisionInfo? {

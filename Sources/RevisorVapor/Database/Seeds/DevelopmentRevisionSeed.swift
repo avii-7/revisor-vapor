@@ -13,26 +13,26 @@ struct DevelopmentRevisionSeed {
                 .filter(\.$userId == userID)
                 .first() == nil else { return 0 }
 
-            let predefinedTags = try await RevisionItemTag.query(on: db)
-                .filter(\.$isPredefined == true)
+            let tags = try await RevisionItemTag.query(on: db)
+                .filter(\.$userId == userID)
                 .sort(\.$title, .ascending)
                 .sort(\.$id, .ascending)
                 .all()
             
-            let predefinedTagIDs = try predefinedTags.map { try $0.requireID() }
+            let tagIDs = try tags.map { try $0.requireID() }
             
-            guard !predefinedTagIDs.isEmpty else {
-                throw Abort(.internalServerError, reason: "Development seeding requires predefined tags")
+            guard !tagIDs.isEmpty else {
+                throw Abort(.internalServerError, reason: "Development seeding requires tags for this user")
             }
 
-            let items = Self.items(for: userID, predefinedTagIDs: predefinedTagIDs)
+            let items = Self.items(for: userID, tagIDs: tagIDs)
             try await items.create(on: db)
 
             return items.count
         }
     }
 
-    static func items(for userID: UUID, predefinedTagIDs: [UUID], now: Date = .now) -> [RevisionItem] {
+    static func items(for userID: UUID, tagIDs: [UUID], now: Date = .now) -> [RevisionItem] {
         examples.enumerated().map { index, example in
             let state: RevisionCardState = [.new, .learning, .review, .relearning][index % 4]
             let isNew = state == .new
@@ -53,18 +53,18 @@ struct DevelopmentRevisionSeed {
                     state: state,
                     lastReview: isNew ? nil : now.addingTimeInterval(-2 * TimeConstants.secondsPerDay)
                 ),
-                tagIDs: Self.tagIDs(for: index, from: predefinedTagIDs)
+                tagIDs: Self.tagIDs(for: index, from: tagIDs)
             )
         }
     }
 
-    private static func tagIDs(for index: Int, from predefinedTagIDs: [UUID]) -> [UUID] {
-        guard !predefinedTagIDs.isEmpty else { return [] }
-        let first = predefinedTagIDs[index % predefinedTagIDs.count]
-        if index.isMultiple(of: 2) || predefinedTagIDs.count == 1 {
+    private static func tagIDs(for index: Int, from tagIDs: [UUID]) -> [UUID] {
+        guard !tagIDs.isEmpty else { return [] }
+        let first = tagIDs[index % tagIDs.count]
+        if index.isMultiple(of: 2) || tagIDs.count == 1 {
             return [first]
         }
-        return [first, predefinedTagIDs[(index + 1) % predefinedTagIDs.count]]
+        return [first, tagIDs[(index + 1) % tagIDs.count]]
     }
 
     private struct Example: Sendable {
