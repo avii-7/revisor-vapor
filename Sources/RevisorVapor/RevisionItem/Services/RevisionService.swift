@@ -145,8 +145,13 @@ final class RevisionService: Sendable {
         }
     }
     
-    func create(_ item: RevisionItemCreateRequestDTO, userID: UUID) async throws -> RevisionItemResponseDTO {
-        let dbItem = RevisionMapper.map(item, userID: userID)
+    func create(_ request: RevisionItemCreateRequestDTO, userID: UUID) async throws -> RevisionItemResponseDTO {
+        let dbItem = RevisionMapper.map(request, userID: userID)
+        
+        if let tagIds = request.tagIds, !tagIds.isEmpty {
+            try await tagsRepository.validateTags(tagIds, for: userID)
+        }
+        
         let item = try await repository.create(dbItem, for: userID)
         let dto = RevisionMapper.map(item, nextRevision: nil)
         return dto
@@ -156,6 +161,10 @@ final class RevisionService: Sendable {
         
         guard let dbItem = try await repository.get(itemID: request.id, for: userID) else {
             throw RevisionServiceError.itemNotFound(request.id, userID)
+        }
+        
+        if let tagIds = request.tagIds, !tagIds.isEmpty {
+            try await tagsRepository.validateTags(tagIds, for: userID)
         }
         
         self.update(item: dbItem, with: request)
@@ -200,5 +209,6 @@ private extension RevisionService {
         item.platformUrl = request.platformUrl
         item.keyIntuition = request.keyIntuition
         item.solutionCode = request.solutionCode
+        item.tagIDs = request.tagIds
     }
 }

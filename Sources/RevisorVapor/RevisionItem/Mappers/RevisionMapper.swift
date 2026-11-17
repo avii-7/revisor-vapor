@@ -46,7 +46,8 @@ enum RevisionMapper {
             content: dto.content,
             platformUrl: dto.platformUrl,
             keyIntuition: dto.keyIntuition,
-            solutionCode: dto.solutionCode
+            solutionCode: dto.solutionCode,
+            tagIDs: dto.tagIds
         )
     }
     
@@ -57,7 +58,8 @@ enum RevisionMapper {
             content: dto.content,
             platformUrl: dto.platformUrl,
             keyIntuition: dto.keyIntuition,
-            solutionCode: dto.solutionCode
+            solutionCode: dto.solutionCode,
+            tagIDs: dto.tagIds
         )
     }
     
