@@ -27,14 +27,6 @@ struct MigrationV1: AsyncMigration {
             .unique(on: "google_id")
             .create()
         
-        try await database.schema(RevisionItemCategory.schema)
-            .id()
-            .field("user_id", .uuid)
-            .field("title", .string, .required)
-            .field("is_predefined", .bool, .required)
-            .foreignKey("user_id", references: User.schema, "id")
-            .create()
-        
         try await database.schema(RevisionItemTag.schema)
             .id()
             .field("user_id", .uuid, .required)
@@ -78,8 +70,6 @@ struct MigrationV1: AsyncMigration {
     }
     
     func revert(on database: any Database) async throws {
-        
-        try await database.schema(RevisionItemCategory.schema).delete()
         
         try await database.schema(RevisionItemTag.schema).delete()
 
