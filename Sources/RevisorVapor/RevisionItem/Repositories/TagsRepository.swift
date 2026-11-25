@@ -7,11 +7,13 @@ enum TagsRepositoryError: AbortError {
     
     case invalidTagIDs
     case itemNotFound
+    case duplicateName
     
     var status: HTTPResponseStatus {
         switch self {
         case .invalidTagIDs: .badRequest
         case .itemNotFound: .notFound
+        case .duplicateName: .conflict
         }
     }
     
@@ -19,6 +21,7 @@ enum TagsRepositoryError: AbortError {
         switch self {
         case .invalidTagIDs: "Invalid tag ID"
         case .itemNotFound: "Item not found"
+        case .duplicateName: "A tag with this name already exists"
         }
     }
 }
@@ -28,6 +31,8 @@ protocol TagsRepository: Sendable {
     func tags(for userID: UUID) async throws -> [RevisionItemTag]
     
     func validateTags(_ tagIDs: [UUID], for userID: UUID) async throws
+
+    func exists(named name: String, for userID: UUID, excluding itemID: UUID?) async throws -> Bool
     
     func create(_ text: String, for userID: UUID) async throws -> RevisionItemTag
     
@@ -108,6 +113,17 @@ struct TagsPostgresRepository: TagsRepository {
         if count != uniqueTagIDs.count {
             throw TagsRepositoryError.invalidTagIDs
         }
+    }
+
+    func exists(named name: String, for userID: UUID, excluding itemID: UUID?) async throws -> Bool {
+        let query = query(for: userID)
+            .filter(.sql(embed: "LOWER(BTRIM(\(ident: "title"))) = LOWER(BTRIM(\(bind: name)))"))
+
+        if let itemID {
+            query.filter(\.$id != itemID)
+        }
+
+        return try await query.first() != nil
     }
 
     private func removeTagFromRevisionItems(tagID: UUID, for userID: UUID) async throws {

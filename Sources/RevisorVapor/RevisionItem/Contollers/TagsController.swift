@@ -17,10 +17,12 @@ final class TagsController: RouteCollection, Sendable {
 
     func boot(routes: any RoutesBuilder) throws {
         let group = routes.grouped(["tags"])
+        let tagID = PathComponent.parameter(ParameterConstants.id)
 
         group.get(use: allTags)
         group.post(use: create)
-        group.delete(PathComponent.parameter(ParameterConstants.id), use: delete)
+        group.patch(tagID, use: update)
+        group.delete(tagID, use: delete)
     }
 
     private func allTags(req: Request) async throws -> Response {
@@ -42,6 +44,21 @@ final class TagsController: RouteCollection, Sendable {
 
         let response = Response(status: .created)
         try response.content.encode(createdItem)
+        return response
+    }
+
+    private func update(req: Request) async throws -> Response {
+        let user = try req.auth.require(UserAuthenticatable.self)
+        let id = try req.parameters.require(ParameterConstants.id)
+        guard let tagID = UUID(uuidString: id) else {
+            throw Abort(.badRequest, reason: "Tag ID must be a valid UUID")
+        }
+
+        let dto = try req.content.decode(CreateTagRequestDTO.self)
+        let tag = try await service.update(itemID: tagID, dto.name, for: user.userId)
+
+        let response = Response(status: .ok)
+        try response.content.encode(tag)
         return response
     }
 

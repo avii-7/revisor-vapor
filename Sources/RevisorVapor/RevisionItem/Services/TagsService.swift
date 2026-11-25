@@ -15,12 +15,17 @@ struct TagsService: Sendable {
     }
 
     func create(_ name: String, for userID: UUID) async throws -> TagDTO {
-        let tag = try await repository.create(validatedName(name), for: userID)
+        let name = try await validatedName(name, for: userID)
+        let tag = try await repository.create(name, for: userID)
         return try TagMapper.map(tag)
     }
 
     func update(itemID: UUID, _ name: String, for userID: UUID) async throws -> TagDTO {
-        let tag = try await repository.update(itemID: itemID, validatedName(name), for: userID)
+        guard try await repository.get(itemID: itemID, for: userID) != nil else {
+            throw TagsRepositoryError.itemNotFound
+        }
+        let name = try await validatedName(name, for: userID, excluding: itemID)
+        let tag = try await repository.update(itemID: itemID, name, for: userID)
         return try TagMapper.map(tag)
     }
 
@@ -35,10 +40,13 @@ struct TagsService: Sendable {
         try await repository.delete(itemID: itemID, for: userID)
     }
 
-    private func validatedName(_ name: String) throws -> String {
+    private func validatedName(_ name: String, for userID: UUID, excluding itemID: UUID? = nil) async throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             throw Abort(.badRequest, reason: "Tag name must not be empty")
+        }
+        guard try await !repository.exists(named: name, for: userID, excluding: itemID) else {
+            throw TagsRepositoryError.duplicateName
         }
         return name
     }
