@@ -33,11 +33,10 @@ final class RevisionService: Sendable {
         self.tagsRepository = tagsRepository
     }
     
-    func revisionInfo(for userID: UUID) async throws -> RevisionInfo? {
-        
+    func revisionInfo(for userID: UUID) async throws -> RevisionInfo {
         let hasRevisionItems = try await repository.hasRevisionItems(for: userID)
-        
-        guard hasRevisionItems else { return nil }
+
+        guard hasRevisionItems else { return .empty }
         
         if let dbItem = try await repository.firstDueRevisionItem(for: userID) {
             
@@ -49,7 +48,7 @@ final class RevisionService: Sendable {
             let dueItemsCount = try await repository.dueRevisionItemCount(for: userID)
             
             return RevisionInfo(
-                state: .ready,
+                display: RevisionDisplay(state: .ready),
                 nextRevisionAt: nil,
                 nextItem: preview,
                 dueItemCount: dueItemsCount
@@ -58,30 +57,24 @@ final class RevisionService: Sendable {
         else if let nextRevisionItem = try await repository.nextRevisionItem(for: userID) {
             
             return RevisionInfo(
-                state: .completed,
+                display: RevisionDisplay(state: .completed),
                 nextRevisionAt: nextRevisionItem.memoryState.due,
                 nextItem: nil,
                 dueItemCount: .zero
             )
         }
         
-        return nil
+        return .empty
     }
     
     func revisionStats(for userID: UUID) async throws -> [RevisionStatDTO] {
-        
-        var stats = [RevisionStatDTO]()
-        
-        let revisionItemsCount = try await repository.totalRevisionItemsCount(for: userID)
-        stats.append(RevisionStatDTO(type: .totalRevisions, value: String(revisionItemsCount)))
-        
         let dueRevisionItemsCount = try await repository.dueRevisionItemCount(for: userID)
-        stats.append(RevisionStatDTO(type: .dueRevisionItems, value: String(dueRevisionItemsCount)))
-        
         let totalItemsCount = try await repository.totalRevisionItemsCount(for: userID)
-        stats.append(RevisionStatDTO(type: .totalItems, value: String(totalItemsCount)))
 
-        return stats
+        return [
+            RevisionStatDTO(type: .dueRevisionItems, value: String(dueRevisionItemsCount)),
+            RevisionStatDTO(type: .totalItems, value: String(totalItemsCount)),
+        ]
     }
     
     func dueRevisionItems(for userId: UUID) async throws -> [RevisionItemResponseDTO] {

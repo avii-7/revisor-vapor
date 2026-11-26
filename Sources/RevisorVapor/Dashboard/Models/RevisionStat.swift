@@ -27,13 +27,11 @@ extension RevisionStatDTO {
 
 enum RevisionStat: Identifiable {
     case totalItems
-    case totalRevisions
     case dueRevisionItems
     
     var id: String {
         switch self {
         case .totalItems: "total_items"
-        case .totalRevisions: "total_revisions"
         case .dueRevisionItems: "due_revision_items"
         }
     }
@@ -41,7 +39,6 @@ enum RevisionStat: Identifiable {
     var title: String {
         switch self {
         case .totalItems: "Total items"
-        case .totalRevisions: "Total revisions"
         case .dueRevisionItems: "Due Revision Items"
         }
     }

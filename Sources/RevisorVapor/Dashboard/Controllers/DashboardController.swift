@@ -7,35 +7,11 @@
 
 import Vapor
 
-struct RevisionItemPreview: Content {
-    
-    let id: UUID
-    
-    let title: String
-}
-
-
-enum RevisionState: String, Content {
-    case ready
-    case completed
-}
-
-struct RevisionInfo: Content {
-    
-    let state: RevisionState
-    
-    let nextRevisionAt: Date?
-    
-    let nextItem: RevisionItemPreview?
-    
-    let dueItemCount: Int
-}
-
 struct DashboardDTO: Content {
     
     let profile: ProfileDTO
     
-    let revisionInfo: RevisionInfo?
+    let revisionInfo: RevisionInfo
     
     let revisionStats: [RevisionStatDTO]
 }
