@@ -25,60 +25,54 @@ final class RevisionService: Sendable {
     
     private let userRepository: any UserRepository
     
-    init(repository: any RevisionRepository, userRepository: any UserRepository) {
+    private let tagsRepository: any TagsRepository
+    
+    init(repository: any RevisionRepository, userRepository: any UserRepository, tagsRepository: any TagsRepository) {
         self.repository = repository
         self.userRepository = userRepository
+        self.tagsRepository = tagsRepository
     }
     
-    func revisionInfo(for userID: UUID) async throws -> RevisionInfo? {
-        
+    func revisionInfo(for userID: UUID) async throws -> DashboardResponse.RevisionInfo {
         let hasRevisionItems = try await repository.hasRevisionItems(for: userID)
-        
-        guard hasRevisionItems else { return nil }
+
+        guard hasRevisionItems else { return .empty }
         
         if let dbItem = try await repository.firstDueRevisionItem(for: userID) {
             
-            let preview = RevisionItemPreview(
-                id: dbItem.id!,
+            let preview = DashboardResponse.RevisionInfo.ItemPreview(
+                id: try dbItem.requireID(),
                 title: dbItem.title
             )
 
             let dueItemsCount = try await repository.dueRevisionItemCount(for: userID)
             
-            return RevisionInfo(
+            return .init(
                 state: .ready,
-                nextRevisionAt: nil,
-                nextItem: preview,
-                dueItemCount: dueItemsCount
+                dueItemCount: dueItemsCount,
+                nextItem: preview
             )
         }
         else if let nextRevisionItem = try await repository.nextRevisionItem(for: userID) {
             
-            return RevisionInfo(
+            return .init(
                 state: .completed,
-                nextRevisionAt: nextRevisionItem.memoryState.due,
-                nextItem: nil,
-                dueItemCount: .zero
+                dueItemCount: .zero,
+                nextRevisionAt: nextRevisionItem.memoryState.due
             )
         }
         
-        return nil
+        return .empty
     }
     
-    func revisionStats(for userID: UUID) async throws -> [RevisionStatDTO] {
-        
-        var stats = [RevisionStatDTO]()
-        
-        let revisionItemsCount = try await repository.totalRevisionItemsCount(for: userID)
-        stats.append(RevisionStatDTO(type: .totalRevisions, value: String(revisionItemsCount)))
-        
+    func revisionStats(for userID: UUID) async throws -> [DashboardResponse.RevisionStat] {
         let dueRevisionItemsCount = try await repository.dueRevisionItemCount(for: userID)
-        stats.append(RevisionStatDTO(type: .dueRevisionItems, value: String(dueRevisionItemsCount)))
-        
         let totalItemsCount = try await repository.totalRevisionItemsCount(for: userID)
-        stats.append(RevisionStatDTO(type: .totalItems, value: String(totalItemsCount)))
 
-        return stats
+        return [
+            .init(id: "due_revision_items", title: "Due Revision Items", value: String(dueRevisionItemsCount)),
+            .init(id: "total_items", title: "Total items", value: String(totalItemsCount)),
+        ]
     }
     
     func dueRevisionItems(for userId: UUID) async throws -> [RevisionItemResponseDTO] {
@@ -142,8 +136,13 @@ final class RevisionService: Sendable {
         }
     }
     
-    func create(_ item: RevisionItemCreateRequestDTO, userID: UUID) async throws -> RevisionItemResponseDTO {
-        let dbItem = RevisionMapper.map(item, userID: userID)
+    func create(_ request: RevisionItemCreateRequestDTO, userID: UUID) async throws -> RevisionItemResponseDTO {
+        let dbItem = RevisionMapper.map(request, userID: userID)
+        
+        if let tagIds = request.tagIds, !tagIds.isEmpty {
+            try await tagsRepository.validateTags(tagIds, for: userID)
+        }
+        
         let item = try await repository.create(dbItem, for: userID)
         let dto = RevisionMapper.map(item, nextRevision: nil)
         return dto
@@ -153,6 +152,10 @@ final class RevisionService: Sendable {
         
         guard let dbItem = try await repository.get(itemID: request.id, for: userID) else {
             throw RevisionServiceError.itemNotFound(request.id, userID)
+        }
+        
+        if let tagIds = request.tagIds, !tagIds.isEmpty {
+            try await tagsRepository.validateTags(tagIds, for: userID)
         }
         
         self.update(item: dbItem, with: request)
@@ -197,5 +200,6 @@ private extension RevisionService {
         item.platformUrl = request.platformUrl
         item.keyIntuition = request.keyIntuition
         item.solutionCode = request.solutionCode
+        item.tagIDs = request.tagIds
     }
 }

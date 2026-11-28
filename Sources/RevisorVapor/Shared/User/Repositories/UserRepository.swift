@@ -79,8 +79,12 @@ struct UserPostgresRepository: UserRepository {
                 retentionRate: FSRSConfigs.defaultRetention
             )
         )
-        try await user.create(on: db)
-        return user
+        
+        return try await db.transaction { transaction in
+            try await user.create(on: transaction)
+            try await DefaultTagsSeed().prepare(for: user.requireID(), on: transaction)
+            return user
+        }
     }
     
     func update(_ userDTO: UserDTO, with id: UUID) async throws -> User {

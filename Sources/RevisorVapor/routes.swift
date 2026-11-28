@@ -10,7 +10,10 @@ func routes(_ app: Application) throws {
     
     let userRepsitory =  UserPostgresRepository(db: app.db)
     let repository = RevisionPostgresRepository(db: app.db)
-    let service = RevisionService(repository: repository, userRepository: userRepsitory)
+    let tagsRepository = TagsPostgresRepository(db: app.db)
+    let tagsService = TagsService(repository: tagsRepository)
+    
+    let service = RevisionService(repository: repository, userRepository: userRepsitory, tagsRepository: tagsRepository)
     
     try group.register(collection: AuthController(userRepository: userRepsitory))
     
@@ -21,7 +24,7 @@ func routes(_ app: Application) throws {
 
     try protectedGroup.register(collection: RevisionController(service: service))
 
-    try protectedGroup.register(collection: TagsController(repository: TagPostgresRepository(db: app.db)))
+    try protectedGroup.register(collection: TagsController(service: tagsService))
     
     try protectedGroup.register(
         collection: DashboardController(

@@ -8,7 +8,7 @@ struct SeedRevisionsCommand: AsyncCommand {
         var userID: String
     }
 
-    let help = "Create sample revision items with predefined tags for a development user."
+    let help = "Create sample revision items with user-owned tags for a development user."
 
     func run(using context: CommandContext, signature: Signature) async throws {
         guard context.application.environment == .development else {
@@ -22,7 +22,7 @@ struct SeedRevisionsCommand: AsyncCommand {
         if count == 0 {
             context.console.print("Skipped: this user already has revision items.")
         } else {
-            context.console.print("Created \(count) sample revision items with predefined tags.")
+            context.console.print("Created \(count) sample revision items with user-owned tags.")
         }
     }
 }

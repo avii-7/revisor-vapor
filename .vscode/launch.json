@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:revisor-vapor}",
+            "name": "Debug RevisorVapor",
+            "target": "RevisorVapor",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug RevisorVapor"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:revisor-vapor}",
+            "name": "Release RevisorVapor",
+            "target": "RevisorVapor",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release RevisorVapor"
+        }
+    ]
+}

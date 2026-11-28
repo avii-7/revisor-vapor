@@ -92,7 +92,7 @@ struct RevisionItemResponseDTO: Content {
     }
 }
 
-struct RevisionItemCreateRequestDTO: Content {
+struct RevisionItemCreateRequestDTO: Decodable {
     
     let title: String
     
@@ -103,6 +103,16 @@ struct RevisionItemCreateRequestDTO: Content {
     let keyIntuition: String?
     
     let solutionCode: String?
+    
+    let tagIds: [UUID]?
+    
+    enum CodingKeys: String, CodingKey {
+        case title, content
+        case platformUrl = "platform_url"
+        case keyIntuition = "key_intuition"
+        case solutionCode = "solution_code"
+        case tagIds = "tag_ids"
+    }
 }
 
 struct RevisionItemPatchRequestDTO: Decodable {
@@ -119,11 +129,14 @@ struct RevisionItemPatchRequestDTO: Decodable {
     
     let solutionCode: String?
     
+    let tagIds: [UUID]?
+    
     enum CodingKeys: String, CodingKey {
         case id, title, content
         case platformUrl = "platform_url"
         case keyIntuition = "key_intuition"
         case solutionCode = "solution_code"
+        case tagIds = "tag_ids"
     }
 }
 
