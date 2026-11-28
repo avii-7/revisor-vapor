@@ -7,15 +7,6 @@
 
 import Vapor
 
-struct DashboardDTO: Content {
-    
-    let profile: ProfileDTO
-    
-    let revisionInfo: RevisionInfo
-    
-    let revisionStats: [RevisionStatDTO]
-}
-
 struct DashboardController: RouteCollection, Sendable {
     
     private let revisionService: RevisionService
@@ -37,25 +28,24 @@ struct DashboardController: RouteCollection, Sendable {
         
         let userID = userAuthenticable.userId
         
-        let profile = try await getProfileDTO(using: userID)
+        let profile = try await getProfile(using: userID)
         
         let info = try await revisionService.revisionInfo(for: userID)
         
         let stats = try await revisionService.revisionStats(for: userID)
         
-        let dashboarDTO = DashboardDTO(profile: profile, revisionInfo: info, revisionStats: stats)
+        let dashboard = DashboardResponse(profile: profile, revisionInfo: info, revisionStats: stats)
 
         let response = Response(status: .ok)
-        try response.content.encode(dashboarDTO)
+        try response.content.encode(dashboard)
         return response
     }
     
-    private func getProfileDTO(using userId: UUID) async throws -> ProfileDTO {
+    private func getProfile(using userId: UUID) async throws -> DashboardResponse.Profile {
         guard let user = try await userRepository.user(id: userId) else {
             throw Abort(.notFound)
         }
         
-        let profile = try ProfileDTO(user)
-        return profile
+        return try DashboardResponse.Profile(user)
     }
 }

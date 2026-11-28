@@ -33,47 +33,45 @@ final class RevisionService: Sendable {
         self.tagsRepository = tagsRepository
     }
     
-    func revisionInfo(for userID: UUID) async throws -> RevisionInfo {
+    func revisionInfo(for userID: UUID) async throws -> DashboardResponse.RevisionInfo {
         let hasRevisionItems = try await repository.hasRevisionItems(for: userID)
 
         guard hasRevisionItems else { return .empty }
         
         if let dbItem = try await repository.firstDueRevisionItem(for: userID) {
             
-            let preview = RevisionItemPreview(
-                id: dbItem.id!,
+            let preview = DashboardResponse.RevisionInfo.ItemPreview(
+                id: try dbItem.requireID(),
                 title: dbItem.title
             )
 
             let dueItemsCount = try await repository.dueRevisionItemCount(for: userID)
             
-            return RevisionInfo(
-                display: RevisionDisplay(state: .ready),
-                nextRevisionAt: nil,
-                nextItem: preview,
-                dueItemCount: dueItemsCount
+            return .init(
+                state: .ready,
+                dueItemCount: dueItemsCount,
+                nextItem: preview
             )
         }
         else if let nextRevisionItem = try await repository.nextRevisionItem(for: userID) {
             
-            return RevisionInfo(
-                display: RevisionDisplay(state: .completed),
-                nextRevisionAt: nextRevisionItem.memoryState.due,
-                nextItem: nil,
-                dueItemCount: .zero
+            return .init(
+                state: .completed,
+                dueItemCount: .zero,
+                nextRevisionAt: nextRevisionItem.memoryState.due
             )
         }
         
         return .empty
     }
     
-    func revisionStats(for userID: UUID) async throws -> [RevisionStatDTO] {
+    func revisionStats(for userID: UUID) async throws -> [DashboardResponse.RevisionStat] {
         let dueRevisionItemsCount = try await repository.dueRevisionItemCount(for: userID)
         let totalItemsCount = try await repository.totalRevisionItemsCount(for: userID)
 
         return [
-            RevisionStatDTO(type: .dueRevisionItems, value: String(dueRevisionItemsCount)),
-            RevisionStatDTO(type: .totalItems, value: String(totalItemsCount)),
+            .init(id: "due_revision_items", title: "Due Revision Items", value: String(dueRevisionItemsCount)),
+            .init(id: "total_items", title: "Total items", value: String(totalItemsCount)),
         ]
     }
     
