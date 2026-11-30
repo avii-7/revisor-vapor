@@ -26,7 +26,7 @@ final class RevisionController: RouteCollection, Sendable {
         group.post(use: createItem)
         group.patch(use: updateItem)
         group.delete(itemID, use: deleteItem)
-        
+
         group.get("due", use: dueRevisionItems)
         group.post(itemID, "review", use: submitReview)
     }
@@ -107,13 +107,16 @@ final class RevisionController: RouteCollection, Sendable {
         let userId = userAuthenticable.userId
         
         let itemDTO = try req.content.decode(RevisionItemCreateRequestDTO.self)
-        let createdItem = try await service.create(itemDTO, userID: userId)
-        
-        let response = Response(status: .created)
-        try response.content.encode(createdItem)
-        return response
+        do {
+            let createdItem = try await service.create(itemDTO, userID: userId)
+            let response = Response(status: .created)
+            try response.content.encode(createdItem)
+            return response
+        } catch let error as DuplicateRevisionItemError {
+            return try RevisionItemConflictResponseDTO(id: error.id).makeResponse()
+        }
     }
-    
+
     private func item(_ req: Request) async throws -> Response {
         let userAuthenticable = try req.auth.require(UserAuthenticatable.self)
         let userId = userAuthenticable.userId
@@ -138,13 +141,17 @@ final class RevisionController: RouteCollection, Sendable {
         let userID = userAuthenticable.userId
         
         let itemDTO = try req.content.decode(RevisionItemPatchRequestDTO.self)
-        let updateItemDTO = try await service.update(request: itemDTO, userID: userID)
+        do {
+            let updateItemDTO = try await service.update(request: itemDTO, userID: userID)
 
-        let response = Response()
-        try response.content.encode(updateItemDTO)
-        return response
+            let response = Response()
+            try response.content.encode(updateItemDTO)
+            return response
+        } catch let error as DuplicateRevisionItemError {
+            return try RevisionItemConflictResponseDTO(id: error.id).makeResponse()
+        }
     }
-    
+
     private func deleteItem(_ req: Request) async throws -> Response {
         let userAuthenticable = try req.auth.require(UserAuthenticatable.self)
         let userId = userAuthenticable.userId

@@ -197,7 +197,7 @@ private extension RevisionService {
     private func update(item: RevisionItem, with request: RevisionItemPatchRequestDTO) {
         item.title = request.title
         item.content = request.content
-        item.platformUrl = request.platformUrl
+        item.setPlatformURL(request.platformUrl)
         item.keyIntuition = request.keyIntuition
         item.solutionCode = request.solutionCode
         item.tagIDs = request.tagIds
