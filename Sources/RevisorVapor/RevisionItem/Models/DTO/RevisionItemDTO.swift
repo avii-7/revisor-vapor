@@ -19,6 +19,42 @@ struct RevisionItemsQueryDTO: Decodable {
     }
 }
 
+struct RevisionItemPlatformURLDTO: Decodable {
+    let platformUrl: String
+
+    enum CodingKeys: String, CodingKey {
+        case platformUrl = "platform_url"
+    }
+}
+
+struct RevisionItemImportPreviewDTO: Content {
+    let title: String
+    let platformUrl: String
+    let content: String
+}
+
+struct RevisionItemLookupResponseDTO: Content {
+    let id: UUID?
+}
+
+struct RevisionItemConflictResponseDTO: Content {
+    let id: UUID
+    let error: Bool
+    let reason: String
+
+    init(id: UUID) {
+        self.id = id
+        self.error = true
+        self.reason = "This problem is already saved."
+    }
+
+    func makeResponse() throws -> Response {
+        let response = Response(status: .conflict)
+        try response.content.encode(self)
+        return response
+    }
+}
+
 struct FolderDTO: Content {
     
     let id: UUID

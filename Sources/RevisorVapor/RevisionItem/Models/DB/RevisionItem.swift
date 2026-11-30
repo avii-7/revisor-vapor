@@ -80,6 +80,7 @@ final class MemoryState: Fields, @unchecked Sendable {
 final class RevisionItem: Model, @unchecked Sendable {
     
     static let schema = "revision_items"
+    static let platformIdentityConstraint = "revision_items_user_platform_identity_unique"
     
     @ID
     var id: UUID?
@@ -94,7 +95,13 @@ final class RevisionItem: Model, @unchecked Sendable {
     var content: String?
     
     @OptionalField(key: "platform_url")
-    var platformUrl: String?
+    private(set) var platformUrl: String?
+
+    @OptionalField(key: "platform_source")
+    private(set) var platformSource: String?
+
+    @OptionalField(key: "platform_key")
+    private(set) var platformKey: String?
     
     @OptionalField(key: "key_intuition")
     var keyIntuition: String?
@@ -129,11 +136,24 @@ final class RevisionItem: Model, @unchecked Sendable {
         self.userId = userId
         self.title = title
         self.content = content
-        self.platformUrl = platformUrl
         self.keyIntuition = keyIntuition
         self.solutionCode = solutionCode
         self.memoryState = memoryState
         self.tagIDs = tagIDs
+        setPlatformURL(platformUrl)
+    }
+
+    func setPlatformURL(_ url: String?) {
+        let identity = ProblemURLIdentity(platformURL: url)
+        platformUrl = url
+        platformSource = identity?.source.rawValue
+        platformKey = identity?.key
+    }
+
+    func copyPlatformURL(from item: RevisionItem) {
+        platformUrl = item.platformUrl
+        platformSource = item.platformSource
+        platformKey = item.platformKey
     }
 }
 

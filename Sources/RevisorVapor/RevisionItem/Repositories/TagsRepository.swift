@@ -127,19 +127,10 @@ struct TagsPostgresRepository: TagsRepository {
     }
 
     private func removeTagFromRevisionItems(tagID: UUID, for userID: UUID) async throws {
-        guard let sql = db as? any SQLDatabase else {
-            throw Abort(.internalServerError, reason: "Tag deletion requires a SQL database")
-        }
-
-        // array_remove keeps the other tag IDs. @> selects arrays containing this ID.
-        let cleanupQuery: SQLQueryString = """
-            UPDATE \(ident: RevisionItem.schema)
-            SET \(ident: "tags_ids") = array_remove(\(ident: "tags_ids"), \(bind: tagID)::uuid),
-                \(ident: "updated_at") = \(bind: Date())
-            WHERE \(ident: "user_id") = \(bind: userID)
-              AND \(ident: "tags_ids") @> ARRAY[\(bind: tagID)]::uuid[]
-            """
-
-        try await sql.raw(cleanupQuery).run()
+        try await RevisionItem.query(on: db)
+            .filter(\.$userId == userID)
+            .filter(\.$tagIDs, .custom("@>"), [tagID])
+            .set(["tags_ids": .sql(embed: "array_remove(\(ident: "tags_ids"), \(bind: tagID)::uuid)")])
+            .update()
     }
 }

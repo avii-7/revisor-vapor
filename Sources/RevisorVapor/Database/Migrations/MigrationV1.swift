@@ -40,6 +40,8 @@ struct MigrationV1: AsyncMigration {
             .field("title", .string, .required)
             .field("content", .string)
             .field("platform_url", .string)
+            .field("platform_source", .string)
+            .field("platform_key", .string)
             .field("key_intuition", .string)
             .field("solution_code", .string)
         
@@ -55,6 +57,7 @@ struct MigrationV1: AsyncMigration {
             .field("created_at", .datetime)
             .field("updated_at", .datetime)
             .foreignKey("user_id", references: User.schema, "id")
+            .unique(on: "user_id", "platform_source", "platform_key", name: RevisionItem.platformIdentityConstraint)
             .create()
         
         let cardStateType = try await database.enum(RevisionCardState.name)

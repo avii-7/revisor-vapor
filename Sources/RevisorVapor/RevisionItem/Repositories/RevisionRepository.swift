@@ -7,6 +7,12 @@
 
 import Foundation
 import Fluent
+import FluentPostgresDriver
+import Vapor
+
+struct DuplicateRevisionItemError: Error {
+    let id: UUID
+}
 
 protocol RevisionRepository: Sendable {
     
@@ -30,6 +36,12 @@ protocol RevisionRepository: Sendable {
     
     func get(itemID: UUID, for userId: UUID) async throws -> RevisionItem?
     
+    func savedItemID(for key: ProblemURLIdentity, userID: UUID) async throws -> UUID?
+
+    func updatePlatformMetadata(
+        itemID: UUID, metadata: PlatformProblemMetadata, matching key: ProblemURLIdentity, for userID: UUID
+    ) async throws
+
     func create(_ item: RevisionItem, for userID: UUID) async throws -> RevisionItem
     
     @discardableResult
@@ -135,35 +147,77 @@ struct RevisionPostgresRepository: RevisionRepository {
         return item
     }
     
+    func savedItemID(for key: ProblemURLIdentity, userID: UUID) async throws -> UUID? {
+        try await savedItemID(platformSource: key.source.rawValue, platformKey: key.key, userID: userID)
+    }
+
+    private func savedItemID(platformSource: String, platformKey: String, userID: UUID) async throws -> UUID? {
+        try await query(for: userID)
+            .field(\.$id)
+            .filter(\.$platformSource == platformSource)
+            .filter(\.$platformKey == platformKey)
+            .first()
+            .map { try $0.requireID() }
+    }
+
+    func updatePlatformMetadata(
+        itemID: UUID, metadata: PlatformProblemMetadata, matching key: ProblemURLIdentity, for userID: UUID
+    ) async throws {
+        guard ProblemURLIdentity(platformURL: metadata.platformURL) == key else {
+            throw Abort(.badGateway, reason: "The platform returned a different problem URL.")
+        }
+
+        // Fluent returns Void even if the item was deleted or changed to a different problem during the metadata fetch.
+        try await query(for: userID)
+            .filter(\.$id == itemID)
+            .filter(\.$platformSource == key.source.rawValue)
+            .filter(\.$platformKey == key.key)
+            .set(\.$title, to: metadata.title)
+            .set(\.$content, to: metadata.content)
+            .set(\.$platformUrl, to: metadata.platformURL)
+            .update()
+    }
+
     func create(_ item: RevisionItem, for userID: UUID) async throws -> RevisionItem {
-        try await item.create(on: db)
-        return item
+        try await write(item, for: userID) {
+            try await item.create(on: db)
+        }
     }
     
     func update(_ item: RevisionItem, for userID: UUID) async throws -> RevisionItem {
-        
-        guard let itemID = item.id else {
-            throw FluentError.idRequired
+        let itemID = try item.requireID()
+        guard let existingItem = try await get(itemID: itemID, for: userID) else {
+            throw RevisionServiceError.itemNotFound(itemID, userID)
         }
-        
-        if let existingItem = try await self.get(itemID: itemID, for: userID) {
-            
-            existingItem.title = item.title
-            existingItem.content = item.content
-            existingItem.platformUrl = item.platformUrl
-            existingItem.keyIntuition = item.keyIntuition
-            existingItem.solutionCode = item.solutionCode
-            existingItem.tagIDs = item.tagIDs
-            
-            // Use save method to update MemoryState.
-            // existingItem.memoryState = item.memoryState
-            
+
+        existingItem.title = item.title
+        existingItem.content = item.content
+        existingItem.copyPlatformURL(from: item)
+        existingItem.keyIntuition = item.keyIntuition
+        existingItem.solutionCode = item.solutionCode
+        existingItem.tagIDs = item.tagIDs
+
+        return try await write(existingItem, for: userID) {
             try await existingItem.update(on: db)
-            return existingItem
         }
-        else {
-            try await item.update(on: db)
+    }
+
+    private func write(
+        _ item: RevisionItem,
+        for userID: UUID,
+        operation: () async throws -> Void
+    ) async throws -> RevisionItem {
+        do {
+            try await operation()
             return item
+        } catch let error as PSQLError {
+            guard error.serverInfo?[.constraintName] == RevisionItem.platformIdentityConstraint,
+                  let source = item.platformSource,
+                  let key = item.platformKey,
+                  let existingID = try await savedItemID(platformSource: source, platformKey: key, userID: userID) else {
+                throw error
+            }
+            throw DuplicateRevisionItemError(id: existingID)
         }
     }
     

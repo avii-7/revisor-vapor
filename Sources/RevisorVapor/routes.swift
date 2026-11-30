@@ -14,6 +14,7 @@ func routes(_ app: Application) throws {
     let tagsService = TagsService(repository: tagsRepository)
     
     let service = RevisionService(repository: repository, userRepository: userRepsitory, tagsRepository: tagsRepository)
+    let platformProblemService = PlatformProblemService(repository: repository)
     
     try group.register(collection: AuthController(userRepository: userRepsitory))
     
@@ -23,6 +24,7 @@ func routes(_ app: Application) throws {
     try protectedGroup.register(collection: ProfileController(userRepository: userRepsitory))
 
     try protectedGroup.register(collection: RevisionController(service: service))
+    try protectedGroup.register(collection: PlatformProblemController(service: platformProblemService))
 
     try protectedGroup.register(collection: TagsController(service: tagsService))
     
